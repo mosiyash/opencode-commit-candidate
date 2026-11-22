@@ -46,6 +46,11 @@ install it, first run the global skill installer with `--dry-run`, report its ex
 changes, then apply only after explicit installation approval. A normal commit request
 must not install or modify project files silently.
 
+For a project with an existing local commit policy, recommend `--runtime-only`: it installs
+only `.opencode/commit-candidate/` and optionally the bounded Make include, without
+validating or changing `.opencode/skills/workflow-commit/SKILL.md` or
+`.opencode/commands/commit.md`. It composes with `--with-make` or `--without-make`.
+
 Do not use `git add .`, `--no-verify`, force operations, push, deploy, or release as a
 fallback. If the helper itself is unavailable, explain the missing runtime and the
 explicit-install procedure instead of silently replacing this flow.

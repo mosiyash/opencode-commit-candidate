@@ -18,6 +18,8 @@ grep -F 'update ' "$tmp/dry-run.out" >/dev/null || fail 'dry run did not plan Ma
 python3 "$installer" --project "$project" >"$tmp/install.out"
 test -x "$project/.opencode/commit-candidate/commit-candidate.py" || fail 'helper not installed'
 test -x "$project/.opencode/commit-candidate/tests/commit-candidate.test.sh" || fail 'test not installed'
+test -f "$project/.opencode/skills/workflow-commit/SKILL.md" || fail 'default install omitted skill policy'
+test -f "$project/.opencode/commands/commit.md" || fail 'default install omitted command policy'
 grep -F '# >>> opencode-commit-candidate >>>' "$project/Makefile" >/dev/null || fail 'include marker missing'
 make --no-print-directory -C "$project" help >/dev/null || fail 'Makefile include is invalid'
 python3 "$installer" --project "$project" --check >/dev/null || fail 'check failed'
@@ -59,5 +61,33 @@ python3 "$installer" --project "$without" --without-make >/dev/null
 test ! -e "$without/Makefile" || fail 'without-make created Makefile'
 test -f "$without/.opencode/commands/commit.md" || fail 'without-make omitted direct workflow template'
 python3 "$installer" --project "$without" --without-make --check >/dev/null || fail 'without-make check failed'
+
+runtime="$tmp/runtime-only"; mkdir -p "$runtime/.opencode/skills/workflow-commit" "$runtime/.opencode/commands"
+printf 'help:\n\t@:\n' >"$runtime/Makefile"
+printf 'local skill policy\n' >"$runtime/.opencode/skills/workflow-commit/SKILL.md"
+printf 'local command policy\n' >"$runtime/.opencode/commands/commit.md"
+cp "$runtime/.opencode/skills/workflow-commit/SKILL.md" "$tmp/runtime-skill-before"
+cp "$runtime/.opencode/commands/commit.md" "$tmp/runtime-command-before"
+python3 "$installer" --project "$runtime" --runtime-only --dry-run >"$tmp/runtime-dry-run.out"
+cmp "$tmp/runtime-skill-before" "$runtime/.opencode/skills/workflow-commit/SKILL.md" >/dev/null || fail 'runtime-only dry run changed skill policy'
+cmp "$tmp/runtime-command-before" "$runtime/.opencode/commands/commit.md" >/dev/null || fail 'runtime-only dry run changed command policy'
+python3 "$installer" --project "$runtime" --runtime-only >/dev/null
+cmp "$tmp/runtime-skill-before" "$runtime/.opencode/skills/workflow-commit/SKILL.md" >/dev/null || fail 'runtime-only changed skill policy'
+cmp "$tmp/runtime-command-before" "$runtime/.opencode/commands/commit.md" >/dev/null || fail 'runtime-only changed command policy'
+test -x "$runtime/.opencode/commit-candidate/commit-candidate.py" || fail 'runtime-only omitted helper'
+grep -F '# >>> opencode-commit-candidate >>>' "$runtime/Makefile" >/dev/null || fail 'runtime-only Make include missing'
+make --no-print-directory -C "$runtime" help >/dev/null || fail 'runtime-only Make include invalid'
+python3 "$installer" --project "$runtime" --runtime-only --check >/dev/null || fail 'runtime-only check failed'
+python3 "$installer" --project "$runtime" --runtime-only >"$tmp/runtime-reinstall.out"
+grep -F 'unchanged' "$tmp/runtime-reinstall.out" >/dev/null || fail 'runtime-only is not idempotent'
+
+runtime_without="$tmp/runtime-only-without"; mkdir -p "$runtime_without/.opencode/commands"
+printf 'local command policy\n' >"$runtime_without/.opencode/commands/commit.md"
+python3 "$installer" --project "$runtime_without" --runtime-only --without-make --dry-run >/dev/null
+test ! -e "$runtime_without/.opencode/commit-candidate" || fail 'runtime-only without-make dry run wrote files'
+python3 "$installer" --project "$runtime_without" --runtime-only --without-make >/dev/null
+test ! -e "$runtime_without/Makefile" || fail 'runtime-only without-make created Makefile'
+test "$(cat "$runtime_without/.opencode/commands/commit.md")" = 'local command policy' || fail 'runtime-only without-make changed policy'
+python3 "$installer" --project "$runtime_without" --runtime-only --without-make --check >/dev/null || fail 'runtime-only without-make check failed'
 
 printf 'installer tests: OK\n'

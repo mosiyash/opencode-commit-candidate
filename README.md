@@ -37,6 +37,18 @@ Use `--without-make` to install the direct-helper workflow and command templates
 changing a Makefile. Use `--dry-run` to preview or `--check` to verify an installation.
 The installer never commits and never uses the network.
 
+For a project that already owns its local commit policy, use `--runtime-only`. It installs
+only `.opencode/commit-candidate/` (helper, Make adapter, and tests), optionally updates
+the bounded Makefile include, and neither validates nor changes
+`.opencode/skills/workflow-commit/SKILL.md` or `.opencode/commands/commit.md`:
+
+```sh
+python3 ~/.config/opencode/skills/commit-candidate-flow/scripts/install.py \
+  --project /path/to/project --runtime-only --with-make
+```
+
+`--runtime-only` also composes with `--without-make`, `--dry-run`, and `--check`.
+
 ## Commands
 
 ```sh

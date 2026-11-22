@@ -14,10 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKER_START = "# >>> opencode-commit-candidate >>>"
 MARKER_END = "# <<< opencode-commit-candidate <<<"
 INCLUDE_BLOCK = f"{MARKER_START}\ninclude .opencode/commit-candidate/commit-candidate.mk\n{MARKER_END}\n"
-FILES = {
+RUNTIME_FILES = {
     ROOT / "assets/commit-candidate.py": Path(".opencode/commit-candidate/commit-candidate.py"),
     ROOT / "assets/commit-candidate.mk": Path(".opencode/commit-candidate/commit-candidate.mk"),
     ROOT / "tests/commit-candidate.test.sh": Path(".opencode/commit-candidate/tests/commit-candidate.test.sh"),
+}
+POLICY_FILES = {
     ROOT / "assets/workflow-commit/SKILL.md": Path(".opencode/skills/workflow-commit/SKILL.md"),
     ROOT / "assets/commands/commit.md": Path(".opencode/commands/commit.md"),
 }
@@ -31,6 +33,8 @@ def parse_args() -> argparse.Namespace:
                       help="install a bounded Makefile include (default)")
     mode.add_argument("--without-make", dest="with_make", action="store_false",
                       help="do not update the project Makefile")
+    parser.add_argument("--runtime-only", action="store_true",
+                        help="install runtime files without changing local skill or command policy")
     parser.add_argument("--dry-run", action="store_true", help="show changes without writing")
     parser.add_argument("--check", action="store_true", help="verify installed files without writing")
     return parser.parse_args()
@@ -59,9 +63,13 @@ def atomic_write(destination: Path, content: bytes, mode: int) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def validate(project: Path, with_make: bool) -> list[str]:
+def selected_files(runtime_only: bool) -> dict[Path, Path]:
+    return RUNTIME_FILES if runtime_only else RUNTIME_FILES | POLICY_FILES
+
+
+def validate(project: Path, with_make: bool, runtime_only: bool) -> list[str]:
     problems = []
-    for source, relative in FILES.items():
+    for source, relative in selected_files(runtime_only).items():
         destination = project / relative
         if not same_file(source, destination):
             problems.append(f"missing or changed: {relative}")
@@ -84,9 +92,9 @@ def install_file(source: Path, destination: Path, dry_run: bool) -> None:
         atomic_write(destination, source.read_bytes(), 0o755 if source.suffix in {".py", ".sh"} else 0o644)
 
 
-def preflight(project: Path, with_make: bool) -> None:
+def preflight(project: Path, with_make: bool, runtime_only: bool) -> None:
     """Reject every conflict before copying the first runtime file."""
-    for source, relative in FILES.items():
+    for source, relative in selected_files(runtime_only).items():
         destination = project / relative
         for parent in destination.parents:
             if parent == project.parent:
@@ -139,7 +147,7 @@ def main() -> int:
         print(f"error: project directory does not exist: {project}", file=sys.stderr)
         return 2
     if args.check:
-        problems = validate(project, args.with_make)
+        problems = validate(project, args.with_make, args.runtime_only)
         if problems:
             for problem in problems:
                 print(f"error: {problem}", file=sys.stderr)
@@ -147,8 +155,8 @@ def main() -> int:
         print("commit-candidate-flow installation: OK")
         return 0
     try:
-        preflight(project, args.with_make)
-        for source, relative in FILES.items():
+        preflight(project, args.with_make, args.runtime_only)
+        for source, relative in selected_files(args.runtime_only).items():
             install_file(source, project / relative, args.dry_run)
         if args.with_make:
             update_makefile(project, args.dry_run)
