@@ -71,7 +71,7 @@ def git_common_directory(root: Path) -> Path:
 
 def forbidden_path(path: str) -> bool:
     name = PurePosixPath(path).name
-    return (name == ".env" or name.startswith(".env.") or name in {
+    return (name == ".env" or (name.startswith(".env.") and name != ".env.example") or name in {
         ".secret", ".npmrc", ".vault-password", "credentials.json", "credentials.yaml",
         "credentials.yml", "id_ed25519", "id_rsa", "private.pem", "server.pem",
         "secrets.json", "secrets.yaml", "secrets.yml", "secrets.toml", "token.txt",

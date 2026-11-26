@@ -49,6 +49,25 @@ python3 ~/.config/opencode/skills/commit-candidate-flow/scripts/install.py \
 
 `--runtime-only` also composes with `--without-make`, `--dry-run`, and `--check`.
 
+### Delegated Self-Check
+
+After successful argument parsing, `--check --json` writes exactly one schema-1 JSON report to
+stdout and exits `0` only for a healthy installation, `1` for an unhealthy installation, or `2`
+for an invalid or missing project. Argument syntax errors, including `--json` without `--check`,
+retain argparse's standard code `2` and stderr diagnostics. It is intended for a project-owned
+delegator to inspect this package without parsing human diagnostics:
+
+```sh
+python3 scripts/install.py --project /path/to/project --check --json
+```
+
+The report identifies the package revision when this checkout has a Git `HEAD`, checks each
+runtime file without trusting symlinks or non-regular files, reports Make adapter state, and
+states whether policy files were checked. `remediation` is structured arguments, never a shell
+command: missing-only states can offer a safe install invocation; file drift and Make markers
+that conflict, differ, or are malformed require manual resolution because the installer never
+overwrites. `--runtime-only` deliberately excludes project-owned policy files from the check.
+
 ## Commands
 
 ```sh

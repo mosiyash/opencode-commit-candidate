@@ -66,6 +66,7 @@ repo="$tmp/shapes"; candidates="$tmp/shapes-candidates"; new_repo "$repo"; print
 assert_fails sh -c 'cd "$1" && OPENCODE_COMMIT_CANDIDATE_DIR="$2" python3 "$3" inspect tracked.txt' sh "$repo" "$candidates" "$helper"
 git -C "$repo" reset --quiet; printf secret >"$repo/.env"
 assert_fails sh -c 'cd "$1" && OPENCODE_COMMIT_CANDIDATE_DIR="$2" python3 "$3" inspect .env' sh "$repo" "$candidates" "$helper"
+printf 'SAFE_PLACEHOLDER=value\n' >"$repo/.env.example"; run_inspect "$repo" "$candidates" .env.example "$tmp/env-example.out"; candidate=$(id "$tmp/env-example.out"); run_commit "$repo" "$candidates" "$candidate" env-example "$tmp/env-example-commit.out"
 mkdir "$repo/config"; printf old >"$repo/config/.env.production"; git -C "$repo" add -f config/.env.production; git -C "$repo" commit --quiet -m secret-base; printf new >"$repo/config/.env.production"
 assert_fails sh -c 'cd "$1" && OPENCODE_COMMIT_CANDIDATE_DIR="$2" python3 "$3" inspect config' sh "$repo" "$candidates" "$helper"
 git -C "$repo" restore config/.env.production; printf old >"$repo/config/credentials.json"; git -C "$repo" add config/credentials.json; git -C "$repo" commit --quiet -m credential-base; printf new >"$repo/config/credentials.json"
